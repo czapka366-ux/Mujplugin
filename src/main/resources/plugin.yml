@@ -1,0 +1,14 @@
+name: MojPlugin
+version: 1.0.0
+main: pl.twojnick.mojplugin.MojPlugin
+api-version: '1.21'
+author: TwojNick
+commands:
+  dajitem:
+    description: Daje wlasny przedmiot (miecz, zbroja, kilof, kostium)
+    usage: /dajitem <miecz|zbroja|kilof|kostium> [gracz]
+    permission: mojplugin.dajitem
+permissions:
+  mojplugin.dajitem:
+    default: op
+    
