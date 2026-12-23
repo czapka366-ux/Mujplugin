@@ -7,7 +7,6 @@ import org.bukkit.ChatColor;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
-import org.bukkit.Registry;
 import org.bukkit.Sound;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.block.Block;
@@ -55,6 +54,8 @@ import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.EulerAngle;
 import org.bukkit.util.Vector;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.*;
 
 public class MojPlugin extends JavaPlugin implements CommandExecutor, Listener {
@@ -166,10 +167,20 @@ public class MojPlugin extends JavaPlugin implements CommandExecutor, Listener {
 
     private void applyTrim(ItemMeta meta, String materialKey, String patternKey) {
         if (!(meta instanceof ArmorMeta armorMeta)) return;
-        TrimMaterial material = Registry.TRIM_MATERIAL.get(NamespacedKey.minecraft(materialKey));
-        TrimPattern pattern = Registry.TRIM_PATTERN.get(NamespacedKey.minecraft(patternKey));
-        if (material != null && pattern != null) {
-            armorMeta.setTrim(new ArmorTrim(material, pattern));
+        try {
+            Class<?> registryClass = Class.forName("org.bukkit.Registry");
+            Field matField = registryClass.getField("TRIM_MATERIAL");
+            Field patField = registryClass.getField("TRIM_PATTERN");
+            Object matReg = matField.get(null);
+            Object patReg = patField.get(null);
+            Method getMethod = matReg.getClass().getMethod("get", NamespacedKey.class);
+            TrimMaterial material = (TrimMaterial) getMethod.invoke(matReg, NamespacedKey.minecraft(materialKey));
+            TrimPattern pattern = (TrimPattern) getMethod.invoke(patReg, NamespacedKey.minecraft(patternKey));
+            if (material != null && pattern != null) {
+                armorMeta.setTrim(new ArmorTrim(material, pattern));
+            }
+        } catch (Exception ignored) {
+            // Bezpieczne pominięcie, jeśli dany build API zmienił rejestr trimów
         }
     }
 
@@ -413,18 +424,4 @@ public class MojPlugin extends JavaPlugin implements CommandExecutor, Listener {
         ItemStack item = new ItemStack(Material.TOTEM_OF_UNDYING);
         ItemMeta meta = item.getItemMeta();
         meta.setDisplayName(color("&a&lAmulet Zachowania Ekwipunku"));
-        meta.setLore(List.of(color("&7Zapobiega utracie itemów po śmierci, gdy jest trzymany")));
-        meta.getPersistentDataContainer().set(itemKey, PersistentDataType.STRING, "keepinv_item");
-        item.setItemMeta(meta);
-        return item;
-    }
-
-    private ItemStack createCrown() {
-        ItemStack item = new ItemStack(Material.GOLDEN_HELMET);
-        ItemMeta meta = item.getItemMeta();
-        meta.setDisplayName(color("&6&lKorona Władcy"));
-        meta.setLore(Arrays.asList(
-                color("&7Noszona na głowie zapewnia:"),
-                color("&f- Szybkość 2"),
-                color("&f- Odporność na ogień 1"),
-     
+        meta.setLore(Lis
