@@ -353,7 +353,7 @@ public class MojPlugin extends JavaPlugin implements CommandExecutor, Listener {
             return;
         }
 
-        if ("wafer_trident".equals(id) && !player.isInWater() && !player.isRaining()) {
+        if ("wafer_trident".equals(id) && !player.isInWater() && !player.getWorld().hasStorm()) {
             long last = tridentCooldowns.getOrDefault(player.getUniqueId(), 0L);
             if (now - last < 1500) return;
             tridentCooldowns.put(player.getUniqueId(), now);
