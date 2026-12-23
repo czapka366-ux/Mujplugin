@@ -7,6 +7,7 @@ import org.bukkit.ChatColor;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.Registry;
 import org.bukkit.Sound;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.block.Block;
@@ -66,6 +67,7 @@ public class MojPlugin extends JavaPlugin implements CommandExecutor, Listener {
     private final Map<UUID, Long> lightningBowCooldowns = new HashMap<>();
     private final Map<UUID, Set<UUID>> provokedEndermen = new HashMap<>();
     private final Map<UUID, SavedInventory> savedInventories = new HashMap<>();
+    private final Map<UUID, ItemStack> thrownSkySpears = new HashMap<>();
     private final Set<UUID> areaMiningPlayers = new HashSet<>();
     private final String GUI_TITLE = ChatColor.DARK_PURPLE + "" + ChatColor.BOLD + "Epickie Itemy";
     private NamespacedKey itemKey;
@@ -107,17 +109,17 @@ public class MojPlugin extends JavaPlugin implements CommandExecutor, Listener {
         gui.setItem(3, createArmor(Material.NETHERITE_BOOTS, "&bButy Ducha", "duch_buty"));
         gui.setItem(4, createCrown());
 
-        // Zbroja Burzy (ciemnogranatowa z błękitnymi żyłkami)
-        gui.setItem(9, createStormArmor(Material.NETHERITE_HELMET, "&9&lHełm Burzy", "storm_helm", TrimPattern.SILENCE));
-        gui.setItem(10, createStormArmor(Material.NETHERITE_CHESTPLATE, "&9&lNapierśnik Burzy", "storm_chest", TrimPattern.BOLT));
-        gui.setItem(11, createStormArmor(Material.NETHERITE_LEGGINGS, "&9&lSpodnie Burzy", "storm_legs", TrimPattern.WARD));
-        gui.setItem(12, createStormArmor(Material.NETHERITE_BOOTS, "&9&lButy Burzy", "storm_boots", TrimPattern.TIDE));
+        // Zbroja Burzy
+        gui.setItem(9, createStormArmor(Material.NETHERITE_HELMET, "&9&lHełm Burzy", "storm_helm", "silence"));
+        gui.setItem(10, createStormArmor(Material.NETHERITE_CHESTPLATE, "&9&lNapierśnik Burzy", "storm_chest", "bolt"));
+        gui.setItem(11, createStormArmor(Material.NETHERITE_LEGGINGS, "&9&lSpodnie Burzy", "storm_legs", "ward"));
+        gui.setItem(12, createStormArmor(Material.NETHERITE_BOOTS, "&9&lButy Burzy", "storm_boots", "tide"));
 
-        // Zbroja Cienia (pełny set)
-        gui.setItem(13, createThemedArmor(Material.NETHERITE_HELMET, "&5&lHełm Cienia", "shadow_helm", TrimMaterial.AMETHYST, TrimPattern.WARD, "&7Pełny set: Noktowizja + Niewidzialność"));
-        gui.setItem(14, createThemedArmor(Material.NETHERITE_CHESTPLATE, "&5&lNapierśnik Cienia", "shadow_chest", TrimMaterial.AMETHYST, TrimPattern.WARD, "&7Pełny set: Noktowizja + Niewidzialność"));
-        gui.setItem(15, createThemedArmor(Material.NETHERITE_LEGGINGS, "&5&lSpodnie Cienia", "shadow_legs", TrimMaterial.AMETHYST, TrimPattern.WARD, "&7Pełny set: Noktowizja + Niewidzialność"));
-        gui.setItem(16, createThemedArmor(Material.NETHERITE_BOOTS, "&5&lButy Cienia", "shadow_boots", TrimMaterial.AMETHYST, TrimPattern.WARD, "&7Pełny set: Noktowizja + Niewidzialność"));
+        // Zbroja Cienia
+        gui.setItem(13, createThemedArmor(Material.NETHERITE_HELMET, "&5&lHełm Cienia", "shadow_helm", "amethyst", "ward", "&7Pełny set: Noktowizja + Niewidzialność"));
+        gui.setItem(14, createThemedArmor(Material.NETHERITE_CHESTPLATE, "&5&lNapierśnik Cienia", "shadow_chest", "amethyst", "ward", "&7Pełny set: Noktowizja + Niewidzialność"));
+        gui.setItem(15, createThemedArmor(Material.NETHERITE_LEGGINGS, "&5&lSpodnie Cienia", "shadow_legs", "amethyst", "ward", "&7Pełny set: Noktowizja + Niewidzialność"));
+        gui.setItem(16, createThemedArmor(Material.NETHERITE_BOOTS, "&5&lButy Cienia", "shadow_boots", "amethyst", "ward", "&7Pełny set: Noktowizja + Niewidzialność"));
 
         // Bronie i narzędzia
         gui.setItem(18, createCaveMinerPickaxe());
@@ -130,11 +132,11 @@ public class MojPlugin extends JavaPlugin implements CommandExecutor, Listener {
         gui.setItem(25, createSkySpear());
         gui.setItem(26, createLightningBow());
 
-        // Zbroja Słońca (pełny set)
-        gui.setItem(27, createThemedArmor(Material.GOLDEN_HELMET, "&6&lHełm Słońca", "sun_helm", TrimMaterial.GOLD, TrimPattern.DUNE, "&7Pełny set: Odporność na ogień + Regeneracja"));
-        gui.setItem(28, createThemedArmor(Material.GOLDEN_CHESTPLATE, "&6&lNapierśnik Słońca", "sun_chest", TrimMaterial.GOLD, TrimPattern.DUNE, "&7Pełny set: Odporność na ogień + Regeneracja"));
-        gui.setItem(29, createThemedArmor(Material.GOLDEN_LEGGINGS, "&6&lSpodnie Słońca", "sun_legs", TrimMaterial.GOLD, TrimPattern.DUNE, "&7Pełny set: Odporność na ogień + Regeneracja"));
-        gui.setItem(30, createThemedArmor(Material.GOLDEN_BOOTS, "&6&lButy Słońca", "sun_boots", TrimMaterial.GOLD, TrimPattern.DUNE, "&7Pełny set: Odporność na ogień + Regeneracja"));
+        // Zbroja Słońca
+        gui.setItem(27, createThemedArmor(Material.GOLDEN_HELMET, "&6&lHełm Słońca", "sun_helm", "gold", "dune", "&7Pełny set: Odporność na ogień + Regeneracja"));
+        gui.setItem(28, createThemedArmor(Material.GOLDEN_CHESTPLATE, "&6&lNapierśnik Słońca", "sun_chest", "gold", "dune", "&7Pełny set: Odporność na ogień + Regeneracja"));
+        gui.setItem(29, createThemedArmor(Material.GOLDEN_LEGGINGS, "&6&lSpodnie Słońca", "sun_legs", "gold", "dune", "&7Pełny set: Odporność na ogień + Regeneracja"));
+        gui.setItem(30, createThemedArmor(Material.GOLDEN_BOOTS, "&6&lButy Słońca", "sun_boots", "gold", "dune", "&7Pełny set: Odporność na ogień + Regeneracja"));
 
         // Itemki pasywne / specjalne
         gui.setItem(36, createStrengthItem());
@@ -162,6 +164,15 @@ public class MojPlugin extends JavaPlugin implements CommandExecutor, Listener {
         }
     }
 
+    private void applyTrim(ItemMeta meta, String materialKey, String patternKey) {
+        if (!(meta instanceof ArmorMeta armorMeta)) return;
+        TrimMaterial material = Registry.TRIM_MATERIAL.get(NamespacedKey.minecraft(materialKey));
+        TrimPattern pattern = Registry.TRIM_PATTERN.get(NamespacedKey.minecraft(patternKey));
+        if (material != null && pattern != null) {
+            armorMeta.setTrim(new ArmorTrim(material, pattern));
+        }
+    }
+
     // --- TWORZENIE ITEMÓW ---
 
     private ItemStack createArmor(Material mat, String name, String id) {
@@ -172,15 +183,13 @@ public class MojPlugin extends JavaPlugin implements CommandExecutor, Listener {
         meta.addEnchant(Enchantment.PROTECTION, 7, true);
         meta.addEnchant(Enchantment.UNBREAKING, 5, true);
         meta.addEnchant(Enchantment.MENDING, 1, true);
-        if (meta instanceof ArmorMeta armorMeta) {
-            armorMeta.setTrim(new ArmorTrim(TrimMaterial.QUARTZ, TrimPattern.SILENCE));
-        }
+        applyTrim(meta, "quartz", "silence");
         meta.getPersistentDataContainer().set(itemKey, PersistentDataType.STRING, id);
         item.setItemMeta(meta);
         return item;
     }
 
-    private ItemStack createThemedArmor(Material mat, String name, String id, TrimMaterial trimMat, TrimPattern pattern, String bonusLore) {
+    private ItemStack createThemedArmor(Material mat, String name, String id, String trimMat, String pattern, String bonusLore) {
         ItemStack item = new ItemStack(mat);
         ItemMeta meta = item.getItemMeta();
         meta.setDisplayName(color(name));
@@ -188,15 +197,13 @@ public class MojPlugin extends JavaPlugin implements CommandExecutor, Listener {
         meta.addEnchant(Enchantment.PROTECTION, 6, true);
         meta.addEnchant(Enchantment.UNBREAKING, 5, true);
         meta.addEnchant(Enchantment.MENDING, 1, true);
-        if (meta instanceof ArmorMeta armorMeta) {
-            armorMeta.setTrim(new ArmorTrim(trimMat, pattern));
-        }
+        applyTrim(meta, trimMat, pattern);
         meta.getPersistentDataContainer().set(itemKey, PersistentDataType.STRING, id);
         item.setItemMeta(meta);
         return item;
     }
 
-    private ItemStack createStormArmor(Material mat, String name, String id, TrimPattern pattern) {
+    private ItemStack createStormArmor(Material mat, String name, String id, String pattern) {
         ItemStack item = new ItemStack(mat);
         ItemMeta meta = item.getItemMeta();
         meta.setDisplayName(color(name));
@@ -208,9 +215,7 @@ public class MojPlugin extends JavaPlugin implements CommandExecutor, Listener {
         meta.addEnchant(Enchantment.PROTECTION, 6, true);
         meta.addEnchant(Enchantment.UNBREAKING, 5, true);
         meta.addEnchant(Enchantment.MENDING, 1, true);
-        if (meta instanceof ArmorMeta armorMeta) {
-            armorMeta.setTrim(new ArmorTrim(TrimMaterial.DIAMOND, pattern));
-        }
+        applyTrim(meta, "diamond", pattern);
         meta.getPersistentDataContainer().set(itemKey, PersistentDataType.STRING, id);
         item.setItemMeta(meta);
         return item;
@@ -422,4 +427,4 @@ public class MojPlugin extends JavaPlugin implements CommandExecutor, Listener {
                 color("&7Noszona na głowie zapewnia:"),
                 color("&f- Szybkość 2"),
                 color("&f- Odporność na ogień 1"),
-          
+     
