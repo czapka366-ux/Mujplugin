@@ -6,6 +6,7 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Sound;
+import org.bukkit.attribute.Attribute;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.command.Command;
@@ -22,16 +23,12 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
-import org.bukkit.event.entity.EntityDamageByEntityEvent;
-import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityShootBowEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.entity.ProjectileHitEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
-import org.bukkit.event.player.PlayerItemHeldEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
-import org.bukkit.event.player.PlayerRiptideEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -47,6 +44,7 @@ public class MojPlugin extends JavaPlugin implements CommandExecutor, Listener {
 
     private final Map<UUID, Long> pearlCooldowns = new HashMap<>();
     private final Map<UUID, Long> phoenixCooldowns = new HashMap<>();
+    private final Map<UUID, Long> tridentCooldowns = new HashMap<>();
     private final Map<UUID, SavedInventory> savedInventories = new HashMap<>();
     private final Set<UUID> areaMiningPlayers = new HashSet<>();
     private final String GUI_TITLE = ChatColor.DARK_PURPLE + "" + ChatColor.BOLD + "Epickie Itemy";
@@ -336,7 +334,8 @@ public class MojPlugin extends JavaPlugin implements CommandExecutor, Listener {
             }
             phoenixCooldowns.put(player.getUniqueId(), now);
 
-            double maxHealth = player.getMaxHealth();
+            var attr = player.getAttribute(Attribute.MAX_HEALTH);
+            double maxHealth = attr != null ? attr.getValue() : 20.0;
             player.setHealth(maxHealth);
             player.playSound(player.getLocation(), Sound.ITEM_TOTEM_USE, 1.0F, 1.2F);
 
@@ -354,11 +353,10 @@ public class MojPlugin extends JavaPlugin implements CommandExecutor, Listener {
             return;
         }
 
-        if ("wafer_trident".equals(id) && !player.isInWaterOrRain()) {
-            // Torpeda na suchym lądzie: nadaj pęd w kierunku patrzenia i krótki cooldown
-            long last = pearlCooldowns.getOrDefault(player.getUniqueId(), 0L);
+        if ("wafer_trident".equals(id) && !player.isInWater() && !player.isRaining()) {
+            long last = tridentCooldowns.getOrDefault(player.getUniqueId(), 0L);
             if (now - last < 1500) return;
-            pearlCooldowns.put(player.getUniqueId(), now);
+            tridentCooldowns.put(player.getUniqueId(), now);
 
             Vector boost = player.getLocation().getDirection().normalize().multiply(2.4);
             boost.setY(Math.max(0.45, boost.getY() + 0.35));
@@ -440,7 +438,7 @@ public class MojPlugin extends JavaPlugin implements CommandExecutor, Listener {
     public void onPlayerDeath(PlayerDeathEvent event) {
         Player dead = event.getEntity();
 
-        // 1. Amulet Zachowania Ekwipunku — zapisz ekwipunek i wyczyść dropy, żeby zwrócić po odrodzeniu
+        // 1. Amulet Zachowania Ekwipunku
         String main = getItemId(dead.getInventory().getItemInMainHand());
         String off = getItemId(dead.getInventory().getItemInOffHand());
         if ("keepinv_item".equals(main) || "keepinv_item".equals(off)) {
