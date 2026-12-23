@@ -54,9 +54,16 @@ import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.EulerAngle;
 import org.bukkit.util.Vector;
 
-import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 
 public class MojPlugin extends JavaPlugin implements CommandExecutor, Listener {
 
@@ -70,7 +77,7 @@ public class MojPlugin extends JavaPlugin implements CommandExecutor, Listener {
     private final Map<UUID, SavedInventory> savedInventories = new HashMap<>();
     private final Map<UUID, ItemStack> thrownSkySpears = new HashMap<>();
     private final Set<UUID> areaMiningPlayers = new HashSet<>();
-    private final String GUI_TITLE = ChatColor.DARK_PURPLE + "" + ChatColor.BOLD + "Epickie Itemy";
+    private final String guiTitle = ChatColor.DARK_PURPLE + "" + ChatColor.BOLD + "Epickie Itemy";
     private NamespacedKey itemKey;
 
     private record SavedInventory(ItemStack[] contents, ItemStack[] armor, ItemStack offhand) {}
@@ -101,28 +108,24 @@ public class MojPlugin extends JavaPlugin implements CommandExecutor, Listener {
     }
 
     private void openGui(Player player) {
-        Inventory gui = Bukkit.createInventory(null, 54, GUI_TITLE);
+        Inventory gui = Bukkit.createInventory(null, 54, guiTitle);
 
-        // Set Ducha (Ochrona 7 + trim kwarcu / Cisza)
         gui.setItem(0, createArmor(Material.NETHERITE_HELMET, "&bHełm Ducha", "duch_helm"));
         gui.setItem(1, createArmor(Material.NETHERITE_CHESTPLATE, "&bKlata Ducha", "duch_klata"));
         gui.setItem(2, createArmor(Material.NETHERITE_LEGGINGS, "&bSpodnie Ducha", "duch_spodnie"));
         gui.setItem(3, createArmor(Material.NETHERITE_BOOTS, "&bButy Ducha", "duch_buty"));
         gui.setItem(4, createCrown());
 
-        // Zbroja Burzy
         gui.setItem(9, createStormArmor(Material.NETHERITE_HELMET, "&9&lHełm Burzy", "storm_helm", "silence"));
         gui.setItem(10, createStormArmor(Material.NETHERITE_CHESTPLATE, "&9&lNapierśnik Burzy", "storm_chest", "bolt"));
         gui.setItem(11, createStormArmor(Material.NETHERITE_LEGGINGS, "&9&lSpodnie Burzy", "storm_legs", "ward"));
         gui.setItem(12, createStormArmor(Material.NETHERITE_BOOTS, "&9&lButy Burzy", "storm_boots", "tide"));
 
-        // Zbroja Cienia
         gui.setItem(13, createThemedArmor(Material.NETHERITE_HELMET, "&5&lHełm Cienia", "shadow_helm", "amethyst", "ward", "&7Pełny set: Noktowizja + Niewidzialność"));
         gui.setItem(14, createThemedArmor(Material.NETHERITE_CHESTPLATE, "&5&lNapierśnik Cienia", "shadow_chest", "amethyst", "ward", "&7Pełny set: Noktowizja + Niewidzialność"));
         gui.setItem(15, createThemedArmor(Material.NETHERITE_LEGGINGS, "&5&lSpodnie Cienia", "shadow_legs", "amethyst", "ward", "&7Pełny set: Noktowizja + Niewidzialność"));
         gui.setItem(16, createThemedArmor(Material.NETHERITE_BOOTS, "&5&lButy Cienia", "shadow_boots", "amethyst", "ward", "&7Pełny set: Noktowizja + Niewidzialność"));
 
-        // Bronie i narzędzia
         gui.setItem(18, createCaveMinerPickaxe());
         gui.setItem(19, createDragonSword());
         gui.setItem(20, createExcalibur());
@@ -133,13 +136,11 @@ public class MojPlugin extends JavaPlugin implements CommandExecutor, Listener {
         gui.setItem(25, createSkySpear());
         gui.setItem(26, createLightningBow());
 
-        // Zbroja Słońca
         gui.setItem(27, createThemedArmor(Material.GOLDEN_HELMET, "&6&lHełm Słońca", "sun_helm", "gold", "dune", "&7Pełny set: Odporność na ogień + Regeneracja"));
         gui.setItem(28, createThemedArmor(Material.GOLDEN_CHESTPLATE, "&6&lNapierśnik Słońca", "sun_chest", "gold", "dune", "&7Pełny set: Odporność na ogień + Regeneracja"));
         gui.setItem(29, createThemedArmor(Material.GOLDEN_LEGGINGS, "&6&lSpodnie Słońca", "sun_legs", "gold", "dune", "&7Pełny set: Odporność na ogień + Regeneracja"));
         gui.setItem(30, createThemedArmor(Material.GOLDEN_BOOTS, "&6&lButy Słońca", "sun_boots", "gold", "dune", "&7Pełny set: Odporność na ogień + Regeneracja"));
 
-        // Itemki pasywne / specjalne
         gui.setItem(36, createStrengthItem());
         gui.setItem(37, createAutoLootItem());
         gui.setItem(38, createKeepInvItem());
@@ -152,7 +153,7 @@ public class MojPlugin extends JavaPlugin implements CommandExecutor, Listener {
 
     @EventHandler
     public void onInventoryClick(InventoryClickEvent event) {
-        if (!event.getView().getTitle().equals(GUI_TITLE)) return;
+        if (!event.getView().getTitle().equals(guiTitle)) return;
         event.setCancelled(true);
 
         if (!(event.getWhoClicked() instanceof Player player)) return;
@@ -165,30 +166,27 @@ public class MojPlugin extends JavaPlugin implements CommandExecutor, Listener {
         }
     }
 
+    @SuppressWarnings({"unchecked", "rawtypes"})
     private void applyTrim(ItemMeta meta, String materialKey, String patternKey) {
         if (!(meta instanceof ArmorMeta armorMeta)) return;
         try {
             Class<?> registryClass = Class.forName("org.bukkit.Registry");
-            Field matField = registryClass.getField("TRIM_MATERIAL");
-            Field patField = registryClass.getField("TRIM_PATTERN");
-            Object matReg = matField.get(null);
-            Object patReg = patField.get(null);
+            Object matReg = registryClass.getField("TRIM_MATERIAL").get(null);
+            Object patReg = registryClass.getField("TRIM_PATTERN").get(null);
             Method getMethod = matReg.getClass().getMethod("get", NamespacedKey.class);
-            TrimMaterial material = (TrimMaterial) getMethod.invoke(matReg, NamespacedKey.minecraft(materialKey));
-            TrimPattern pattern = (TrimPattern) getMethod.invoke(patReg, NamespacedKey.minecraft(patternKey));
+            Object material = getMethod.invoke(matReg, NamespacedKey.minecraft(materialKey));
+            Object pattern = getMethod.invoke(patReg, NamespacedKey.minecraft(patternKey));
             if (material != null && pattern != null) {
-                armorMeta.setTrim(new ArmorTrim(material, pattern));
+                armorMeta.setTrim(new ArmorTrim((TrimMaterial) material, (TrimPattern) pattern));
             }
         } catch (Exception ignored) {
-            // Bezpieczne pominięcie, jeśli dany build API zmienił rejestr trimów
         }
     }
-
-    // --- TWORZENIE ITEMÓW ---
 
     private ItemStack createArmor(Material mat, String name, String id) {
         ItemStack item = new ItemStack(mat);
         ItemMeta meta = item.getItemMeta();
+        if (meta == null) return item;
         meta.setDisplayName(color(name));
         meta.setLore(List.of(color("&fTrim: Kwarc • Wzór: Cisza")));
         meta.addEnchant(Enchantment.PROTECTION, 7, true);
@@ -203,6 +201,7 @@ public class MojPlugin extends JavaPlugin implements CommandExecutor, Listener {
     private ItemStack createThemedArmor(Material mat, String name, String id, String trimMat, String pattern, String bonusLore) {
         ItemStack item = new ItemStack(mat);
         ItemMeta meta = item.getItemMeta();
+        if (meta == null) return item;
         meta.setDisplayName(color(name));
         meta.setLore(List.of(color(bonusLore)));
         meta.addEnchant(Enchantment.PROTECTION, 6, true);
@@ -217,6 +216,7 @@ public class MojPlugin extends JavaPlugin implements CommandExecutor, Listener {
     private ItemStack createStormArmor(Material mat, String name, String id, String pattern) {
         ItemStack item = new ItemStack(mat);
         ItemMeta meta = item.getItemMeta();
+        if (meta == null) return item;
         meta.setDisplayName(color(name));
         meta.setLore(Arrays.asList(
                 color("&8Stara, ciemnogranatowa zbroja"),
@@ -235,6 +235,7 @@ public class MojPlugin extends JavaPlugin implements CommandExecutor, Listener {
     private ItemStack createEndermanMask() {
         ItemStack item = new ItemStack(Material.CARVED_PUMPKIN);
         ItemMeta meta = item.getItemMeta();
+        if (meta == null) return item;
         meta.setDisplayName(color("&5&lMaska Endermana"));
         meta.setLore(Arrays.asList(
                 color("&7Endermany nie atakują, dopóki"),
@@ -249,6 +250,7 @@ public class MojPlugin extends JavaPlugin implements CommandExecutor, Listener {
     private ItemStack createHunterBoomerang() {
         ItemStack item = new ItemStack(Material.IRON_HOE);
         ItemMeta meta = item.getItemMeta();
+        if (meta == null) return item;
         meta.setDisplayName(color("&6&lBumerang Łowcy"));
         meta.setLore(Arrays.asList(
                 color("&7Prawy przycisk: rzuca bumerang"),
@@ -264,6 +266,7 @@ public class MojPlugin extends JavaPlugin implements CommandExecutor, Listener {
     private ItemStack createStormPowder() {
         ItemStack item = new ItemStack(Material.GUNPOWDER, 4);
         ItemMeta meta = item.getItemMeta();
+        if (meta == null) return item;
         meta.setDisplayName(color("&b&lProch Burzowy"));
         meta.setLore(Arrays.asList(
                 color("&7Prawy przycisk: błysk i grzmot"),
@@ -277,6 +280,7 @@ public class MojPlugin extends JavaPlugin implements CommandExecutor, Listener {
     private ItemStack createSkySpear() {
         ItemStack item = new ItemStack(Material.TRIDENT);
         ItemMeta meta = item.getItemMeta();
+        if (meta == null) return item;
         meta.setDisplayName(color("&f&lWłócznia Nieba"));
         meta.setLore(Arrays.asList(
                 color("&7Rzuć ją, a po trafieniu wróci"),
@@ -293,6 +297,7 @@ public class MojPlugin extends JavaPlugin implements CommandExecutor, Listener {
     private ItemStack createLightningBow() {
         ItemStack item = new ItemStack(Material.BOW);
         ItemMeta meta = item.getItemMeta();
+        if (meta == null) return item;
         meta.setDisplayName(color("&9&lPiorunujący Łuk"));
         meta.setLore(Arrays.asList(
                 color("&8Ciemne drewno oplecione srebrnymi żyłkami"),
@@ -309,6 +314,7 @@ public class MojPlugin extends JavaPlugin implements CommandExecutor, Listener {
     private ItemStack createCaveMinerPickaxe() {
         ItemStack item = new ItemStack(Material.NETHERITE_PICKAXE);
         ItemMeta meta = item.getItemMeta();
+        if (meta == null) return item;
         meta.setDisplayName(color("&3&lKilof Drwala Jaskiń"));
         meta.setLore(List.of(color("&7Kopie bloki w obszarze 3x3")));
         meta.addEnchant(Enchantment.EFFICIENCY, 6, true);
@@ -322,6 +328,7 @@ public class MojPlugin extends JavaPlugin implements CommandExecutor, Listener {
     private ItemStack createDragonSword() {
         ItemStack item = new ItemStack(Material.NETHERITE_SWORD);
         ItemMeta meta = item.getItemMeta();
+        if (meta == null) return item;
         meta.setDisplayName(color("&5&lMiecz Smoka"));
         meta.setLore(Arrays.asList(color("&7Prawy przycisk: wystrzeliwuje perłę"), color("&7Cooldown: 5s")));
         meta.addEnchant(Enchantment.SHARPNESS, 6, true);
@@ -334,6 +341,7 @@ public class MojPlugin extends JavaPlugin implements CommandExecutor, Listener {
     private ItemStack createExcalibur() {
         ItemStack item = new ItemStack(Material.NETHERITE_SWORD);
         ItemMeta meta = item.getItemMeta();
+        if (meta == null) return item;
         meta.setDisplayName(color("&e&lExcalibur"));
         meta.addEnchant(Enchantment.SHARPNESS, 7, true);
         meta.addEnchant(Enchantment.SMITE, 5, true);
@@ -351,6 +359,7 @@ public class MojPlugin extends JavaPlugin implements CommandExecutor, Listener {
     private ItemStack createSuperPickaxe() {
         ItemStack item = new ItemStack(Material.NETHERITE_PICKAXE);
         ItemMeta meta = item.getItemMeta();
+        if (meta == null) return item;
         meta.setDisplayName(color("&6&lNetheritowy Kilof Bogów"));
         meta.addEnchant(Enchantment.EFFICIENCY, 10, true);
         meta.addEnchant(Enchantment.FORTUNE, 5, true);
@@ -363,6 +372,7 @@ public class MojPlugin extends JavaPlugin implements CommandExecutor, Listener {
     private ItemStack createExplosiveBow() {
         ItemStack item = new ItemStack(Material.BOW);
         ItemMeta meta = item.getItemMeta();
+        if (meta == null) return item;
         meta.setDisplayName(color("&c&lWybuchowy Łuk"));
         meta.setLore(List.of(color("&7Strzały wybuchają i niszczą bloki (oprócz bedrocka)")));
         meta.addEnchant(Enchantment.INFINITY, 1, true);
@@ -375,6 +385,7 @@ public class MojPlugin extends JavaPlugin implements CommandExecutor, Listener {
     private ItemStack createWaferTrident() {
         ItemStack item = new ItemStack(Material.TRIDENT);
         ItemMeta meta = item.getItemMeta();
+        if (meta == null) return item;
         meta.setDisplayName(color("&b&lTrident Wafla"));
         meta.setLore(Arrays.asList(
                 color("&7Prawy przycisk: Torpeda na suchym lądzie"),
@@ -390,6 +401,7 @@ public class MojPlugin extends JavaPlugin implements CommandExecutor, Listener {
     private ItemStack createPhoenixHeart() {
         ItemStack item = new ItemStack(Material.HEART_OF_THE_SEA);
         ItemMeta meta = item.getItemMeta();
+        if (meta == null) return item;
         meta.setDisplayName(color("&6&lSerce Feniksa"));
         meta.setLore(Arrays.asList(
                 color("&7Prawy przycisk: pełne zdrowie"),
@@ -403,6 +415,7 @@ public class MojPlugin extends JavaPlugin implements CommandExecutor, Listener {
     private ItemStack createStrengthItem() {
         ItemStack item = new ItemStack(Material.BLAZE_POWDER);
         ItemMeta meta = item.getItemMeta();
+        if (meta == null) return item;
         meta.setDisplayName(color("&c&lTalizman Siły"));
         meta.setLore(List.of(color("&7Daje stałą Siłę 1, gdy jest trzymany w ręce")));
         meta.getPersistentDataContainer().set(itemKey, PersistentDataType.STRING, "strength_item");
@@ -413,15 +426,6 @@ public class MojPlugin extends JavaPlugin implements CommandExecutor, Listener {
     private ItemStack createAutoLootItem() {
         ItemStack item = new ItemStack(Material.ENDER_CHEST);
         ItemMeta meta = item.getItemMeta();
+        if (meta == null) return item;
         meta.setDisplayName(color("&d&lMagiczny Zbieracz"));
-        meta.setLore(List.of(color("&7Automatycznie zbiera itemy zabitych graczy do ekwipunku")));
-        meta.getPersistentDataContainer().set(itemKey, PersistentDataType.STRING, "autoloot_item");
-        item.setItemMeta(meta);
-        return item;
-    }
-
-    private ItemStack createKeepInvItem() {
-        ItemStack item = new ItemStack(Material.TOTEM_OF_UNDYING);
-        ItemMeta meta = item.getItemMeta();
-        meta.setDisplayName(color("&a&lAmulet Zachowania Ekwipunku"));
-        meta.setLore(Lis
+        meta.setLore(List.of
