@@ -451,4 +451,56 @@ public class MojPlugin extends JavaPlugin implements CommandExecutor, Listener {
             savedInventories.put(dead.getUniqueId(), new SavedInventory(storage, armor, offhand));
             event.getDrops().clear();
             event.setKeepInventory(false);
-            dead.sendMessage(ChatColor.GREEN + "Twój amulet zachowa ekwipunek po o
+            dead.sendMessage(ChatColor.GREEN + "Twój amulet zachowa ekwipunek po odrodzeniu!");
+            return;
+        }
+
+        // 2. Automatyczne zbieranie itemów zabitego gracza przez zabójcę
+        Player killer = dead.getKiller();
+        if (killer != null) {
+            boolean hasAutoLoot = false;
+            for (ItemStack item : killer.getInventory().getContents()) {
+                if ("autoloot_item".equals(getItemId(item))) {
+                    hasAutoLoot = true;
+                    break;
+                }
+            }
+            if (hasAutoLoot) {
+                for (ItemStack drop : new ArrayList<>(event.getDrops())) {
+                    HashMap<Integer, ItemStack> leftOver = killer.getInventory().addItem(drop);
+                    if (!leftOver.isEmpty()) {
+                        leftOver.values().forEach(i -> killer.getWorld().dropItemNaturally(killer.getLocation(), i));
+                    }
+                }
+                event.getDrops().clear();
+                killer.sendMessage(ChatColor.LIGHT_PURPLE + "Przedmioty pokonanego gracza trafiły do Twojego ekwipunku!");
+            }
+        }
+    }
+
+    @EventHandler
+    public void onPlayerRespawn(PlayerRespawnEvent event) {
+        Player player = event.getPlayer();
+        SavedInventory saved = savedInventories.remove(player.getUniqueId());
+        if (saved == null) return;
+
+        Bukkit.getScheduler().runTask(this, () -> {
+            player.getInventory().setStorageContents(saved.contents());
+            player.getInventory().setArmorContents(saved.armor());
+            player.getInventory().setItemInOffHand(saved.offhand());
+            player.sendMessage(ChatColor.GREEN + "Przywrócono Twój ekwipunek dzięki Amuletowi Zachowania Ekwipunku!");
+        });
+    }
+
+    private ItemStack[] cloneArray(ItemStack[] source) {
+        ItemStack[] copy = new ItemStack[source.length];
+        for (int i = 0; i < source.length; i++) {
+            copy[i] = source[i] != null ? source[i].clone() : null;
+        }
+        return copy;
+    }
+
+    private String color(String text) {
+        return ChatColor.translateAlternateColorCodes('&', text);
+    }
+}
