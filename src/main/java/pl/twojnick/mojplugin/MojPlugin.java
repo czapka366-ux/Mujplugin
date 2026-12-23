@@ -1,8 +1,9 @@
 package pl.twojnick.mojplugin;
 
+import net.md_5.bungee.api.ChatMessageType;
+import net.md_5.bungee.api.chat.TextComponent;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
-import org.bukkit.Color;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -417,6 +418,10 @@ public class MojPlugin extends JavaPlugin implements CommandExecutor, Listener {
                 && "storm_helm".equals(getItemId(armor[3]));
     }
 
+    private void sendActionBar(Player player, String message) {
+        player.spigot().sendMessage(ChatMessageType.ACTION_BAR, TextComponent.fromLegacy(message));
+    }
+
     private void checkPassiveEffects(Player player) {
         if ("crown".equals(getItemId(player.getInventory().getHelmet()))) {
             player.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 60, 1, false, false));
@@ -440,7 +445,7 @@ public class MojPlugin extends JavaPlugin implements CommandExecutor, Listener {
         if ("lightning_bow".equals(main) || "lightning_bow".equals(off)) {
             long last = lightningBowCooldowns.getOrDefault(player.getUniqueId(), 0L);
             if (System.currentTimeMillis() - last >= 10000) {
-                player.sendActionBar(color("&b&lPiorunujący Łuk: cięciwa rozbłyska błękitem (GOTOWY)!"));
+                sendActionBar(player, color("&b&lPiorunujący Łuk: cięciwa rozbłyska błękitem (GOTOWY)!"));
             }
         }
     }
