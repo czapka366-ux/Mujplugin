@@ -64,6 +64,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 
 public class MojPlugin extends JavaPlugin implements CommandExecutor, Listener {
 
@@ -73,18 +74,21 @@ public class MojPlugin extends JavaPlugin implements CommandExecutor, Listener {
     private final Map<UUID, Long> boomerangCooldowns = new HashMap<>();
     private final Map<UUID, Long> stormPowderCooldowns = new HashMap<>();
     private final Map<UUID, Long> lightningBowCooldowns = new HashMap<>();
+    private final Map<UUID, Long> rerollCooldowns = new HashMap<>();
     private final Map<UUID, Set<UUID>> provokedEndermen = new HashMap<>();
     private final Map<UUID, SavedInventory> savedInventories = new HashMap<>();
     private final Map<UUID, ItemStack> thrownSkySpears = new HashMap<>();
     private final Set<UUID> areaMiningPlayers = new HashSet<>();
     private final String guiTitle = ChatColor.DARK_PURPLE + "" + ChatColor.BOLD + "Epickie Itemy";
     private NamespacedKey itemKey;
+    private NamespacedKey bonusDamageKey;
 
     private record SavedInventory(ItemStack[] contents, ItemStack[] armor, ItemStack offhand) {}
 
     @Override
     public void onEnable() {
         itemKey = new NamespacedKey(this, "custom_item");
+        bonusDamageKey = new NamespacedKey(this, "bonus_damage_pct");
         if (getCommand("agui") != null) {
             getCommand("agui").setExecutor(this);
         }
@@ -121,10 +125,10 @@ public class MojPlugin extends JavaPlugin implements CommandExecutor, Listener {
         gui.setItem(11, createStormArmor(Material.NETHERITE_LEGGINGS, "&9&lSpodnie Burzy", "storm_legs", "ward"));
         gui.setItem(12, createStormArmor(Material.NETHERITE_BOOTS, "&9&lButy Burzy", "storm_boots", "tide"));
 
-        gui.setItem(13, createThemedArmor(Material.NETHERITE_HELMET, "&5&lHełm Cienia", "shadow_helm", "amethyst", "ward", "&7Pełny set: Noktowizja + Niewidzialność"));
-        gui.setItem(14, createThemedArmor(Material.NETHERITE_CHESTPLATE, "&5&lNapierśnik Cienia", "shadow_chest", "amethyst", "ward", "&7Pełny set: Noktowizja + Niewidzialność"));
-        gui.setItem(15, createThemedArmor(Material.NETHERITE_LEGGINGS, "&5&lSpodnie Cienia", "shadow_legs", "amethyst", "ward", "&7Pełny set: Noktowizja + Niewidzialność"));
-        gui.setItem(16, createThemedArmor(Material.NETHERITE_BOOTS, "&5&lButy Cienia", "shadow_boots", "amethyst", "ward", "&7Pełny set: Noktowizja + Niewidzialność"));
+        gui.setItem(13, createThemedArmor(Material.NETHERITE_HELMET, "&5&lHełm Cienia", "shadow_helm", "amethyst", "ward", "&71 część = Noktowizja + Niewidzialność"));
+        gui.setItem(14, createThemedArmor(Material.NETHERITE_CHESTPLATE, "&5&lNapierśnik Cienia", "shadow_chest", "amethyst", "ward", "&71 część = Noktowizja + Niewidzialność"));
+        gui.setItem(15, createThemedArmor(Material.NETHERITE_LEGGINGS, "&5&lSpodnie Cienia", "shadow_legs", "amethyst", "ward", "&71 część = Noktowizja + Niewidzialność"));
+        gui.setItem(16, createThemedArmor(Material.NETHERITE_BOOTS, "&5&lButy Cienia", "shadow_boots", "amethyst", "ward", "&71 część = Noktowizja + Niewidzialność"));
 
         gui.setItem(18, createCaveMinerPickaxe());
         gui.setItem(19, createDragonSword());
@@ -136,10 +140,10 @@ public class MojPlugin extends JavaPlugin implements CommandExecutor, Listener {
         gui.setItem(25, createSkySpear());
         gui.setItem(26, createLightningBow());
 
-        gui.setItem(27, createThemedArmor(Material.GOLDEN_HELMET, "&6&lHełm Słońca", "sun_helm", "gold", "dune", "&7Pełny set: Odporność na ogień + Regeneracja"));
-        gui.setItem(28, createThemedArmor(Material.GOLDEN_CHESTPLATE, "&6&lNapierśnik Słońca", "sun_chest", "gold", "dune", "&7Pełny set: Odporność na ogień + Regeneracja"));
-        gui.setItem(29, createThemedArmor(Material.GOLDEN_LEGGINGS, "&6&lSpodnie Słońca", "sun_legs", "gold", "dune", "&7Pełny set: Odporność na ogień + Regeneracja"));
-        gui.setItem(30, createThemedArmor(Material.GOLDEN_BOOTS, "&6&lButy Słońca", "sun_boots", "gold", "dune", "&7Pełny set: Odporność na ogień + Regeneracja"));
+        gui.setItem(27, createThemedArmor(Material.GOLDEN_HELMET, "&6&lHełm Słońca", "sun_helm", "gold", "dune", "&71 część = Odporność na ogień + Regeneracja"));
+        gui.setItem(28, createThemedArmor(Material.GOLDEN_CHESTPLATE, "&6&lNapierśnik Słońca", "sun_chest", "gold", "dune", "&71 część = Odporność na ogień + Regeneracja"));
+        gui.setItem(29, createThemedArmor(Material.GOLDEN_LEGGINGS, "&6&lSpodnie Słońca", "sun_legs", "gold", "dune", "&71 część = Odporność na ogień + Regeneracja"));
+        gui.setItem(30, createThemedArmor(Material.GOLDEN_BOOTS, "&6&lButy Słońca", "sun_boots", "gold", "dune", "&71 część = Odporność na ogień + Regeneracja"));
 
         gui.setItem(36, createStrengthItem());
         gui.setItem(37, createAutoLootItem());
@@ -147,6 +151,7 @@ public class MojPlugin extends JavaPlugin implements CommandExecutor, Listener {
         gui.setItem(39, createPhoenixHeart());
         gui.setItem(40, createEndermanMask());
         gui.setItem(41, createStormPowder());
+        gui.setItem(42, createDamageRollerItem());
 
         player.openInventory(gui);
     }
@@ -180,6 +185,27 @@ public class MojPlugin extends JavaPlugin implements CommandExecutor, Listener {
             }
         } catch (Exception ignored) {
         }
+    }
+
+    private ItemStack createDamageRollerItem() {
+        ItemStack item = new ItemStack(Material.AMETHYST_SHARD);
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null) return item;
+        int pct = ThreadLocalRandom.current().nextInt(10, 100);
+        meta.setDisplayName(color("&d&lLosownik Obrażeń"));
+        meta.getPersistentDataContainer().set(itemKey, PersistentDataType.STRING, "damage_roller");
+        meta.getPersistentDataContainer().set(bonusDamageKey, PersistentDataType.INTEGER, pct);
+        updateRollerLore(meta, pct);
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    private void updateRollerLore(ItemMeta meta, int pct) {
+        meta.setLore(Arrays.asList(
+                color("&7Prawy przycisk: losuje bonus obrażeń"),
+                color("&eAktualny bonus: &c+" + pct + "% &7(zakres: 10%–99%)"),
+                color("&7Trzymany w ręce zwiększa obrażenia w walce")
+        ));
     }
 
     private ItemStack createArmor(Material mat, String name, String id) {
@@ -220,7 +246,7 @@ public class MojPlugin extends JavaPlugin implements CommandExecutor, Listener {
         meta.setLore(Arrays.asList(
                 color("&8Stara, ciemnogranatowa zbroja"),
                 color("&bPopękana błękitnymi żyłkami energii"),
-                color("&7Pełny set: Szybkość 1 + Odporność 1")
+                color("&71 część = Szybkość 1 + Odporność 1")
         ));
         meta.addEnchant(Enchantment.PROTECTION, 6, true);
         meta.addEnchant(Enchantment.UNBREAKING, 5, true);
@@ -400,506 +426,4 @@ public class MojPlugin extends JavaPlugin implements CommandExecutor, Listener {
     private ItemStack createPhoenixHeart() {
         ItemStack item = new ItemStack(Material.HEART_OF_THE_SEA);
         ItemMeta meta = item.getItemMeta();
-        if (meta == null) return item;
-        meta.setDisplayName(color("&6&lSerce Feniksa"));
-        meta.setLore(Arrays.asList(
-                color("&7Prawy przycisk: pełne zdrowie"),
-                color("&7Odrzuca wrogów w promieniu 5 kratek")
-        ));
-        meta.getPersistentDataContainer().set(itemKey, PersistentDataType.STRING, "phoenix_heart");
-        item.setItemMeta(meta);
-        return item;
-    }
-
-    private ItemStack createStrengthItem() {
-        ItemStack item = new ItemStack(Material.BLAZE_POWDER);
-        ItemMeta meta = item.getItemMeta();
-        if (meta == null) return item;
-        meta.setDisplayName(color("&c&lTalizman Siły"));
-        meta.setLore(List.of(color("&7Daje stałą Siłę 1, gdy jest trzymany w ręce")));
-        meta.getPersistentDataContainer().set(itemKey, PersistentDataType.STRING, "strength_item");
-        item.setItemMeta(meta);
-        return item;
-    }
-
-    private ItemStack createAutoLootItem() {
-        ItemStack item = new ItemStack(Material.ENDER_CHEST);
-        ItemMeta meta = item.getItemMeta();
-        if (meta == null) return item;
-        meta.setDisplayName(color("&d&lMagiczny Zbieracz"));
-        meta.setLore(List.of(color("&7Automatycznie zbiera itemy zabitych graczy do ekwipunku")));
-        meta.getPersistentDataContainer().set(itemKey, PersistentDataType.STRING, "autoloot_item");
-        item.setItemMeta(meta);
-        return item;
-    }
-
-    private ItemStack createKeepInvItem() {
-        ItemStack item = new ItemStack(Material.TOTEM_OF_UNDYING);
-        ItemMeta meta = item.getItemMeta();
-        if (meta == null) return item;
-        meta.setDisplayName(color("&a&lAmulet Zachowania Ekwipunku"));
-        meta.setLore(List.of(color("&7Zapobiega utracie itemów po śmierci, gdy jest trzymany")));
-        meta.getPersistentDataContainer().set(itemKey, PersistentDataType.STRING, "keepinv_item");
-        item.setItemMeta(meta);
-        return item;
-    }
-
-    private ItemStack createCrown() {
-        ItemStack item = new ItemStack(Material.GOLDEN_HELMET);
-        ItemMeta meta = item.getItemMeta();
-        if (meta == null) return item;
-        meta.setDisplayName(color("&6&lKorona Władcy"));
-        meta.setLore(Arrays.asList(
-                color("&7Noszona na głowie zapewnia:"),
-                color("&f- Szybkość 2"),
-                color("&f- Odporność na ogień 1"),
-                color("&f- Siła 2"),
-                color("&f- Odporność 3"),
-                color("&f- Szczęście 1")
-        ));
-        meta.setUnbreakable(true);
-        meta.addEnchant(Enchantment.PROTECTION, 7, true);
-        meta.getPersistentDataContainer().set(itemKey, PersistentDataType.STRING, "crown");
-        item.setItemMeta(meta);
-        return item;
-    }
-
-    private String getItemId(ItemStack item) {
-        if (item == null || !item.hasItemMeta()) return null;
-        ItemMeta meta = item.getItemMeta();
-        return meta != null ? meta.getPersistentDataContainer().get(itemKey, PersistentDataType.STRING) : null;
-    }
-
-    private boolean hasFullArmorSet(Player player, String prefix) {
-        ItemStack[] armor = player.getInventory().getArmorContents();
-        if (armor.length < 4) return false;
-        return (prefix + "_boots").equals(getItemId(armor[0]))
-                && (prefix + "_legs").equals(getItemId(armor[1]))
-                && (prefix + "_chest").equals(getItemId(armor[2]))
-                && (prefix + "_helm").equals(getItemId(armor[3]));
-    }
-
-    private void sendActionBar(Player player, String message) {
-        player.spigot().sendMessage(ChatMessageType.ACTION_BAR, TextComponent.fromLegacy(message));
-    }
-
-    private void checkPassiveEffects(Player player) {
-        if ("crown".equals(getItemId(player.getInventory().getHelmet()))) {
-            player.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 60, 1, false, false));
-            player.addPotionEffect(new PotionEffect(PotionEffectType.FIRE_RESISTANCE, 60, 0, false, false));
-            player.addPotionEffect(new PotionEffect(PotionEffectType.STRENGTH, 60, 1, false, false));
-            player.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, 60, 2, false, false));
-            player.addPotionEffect(new PotionEffect(PotionEffectType.LUCK, 60, 0, false, false));
-        }
-
-        if (hasFullArmorSet(player, "storm")) {
-            player.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 60, 0, false, false));
-            player.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, 60, 0, false, false));
-        }
-
-        if (hasFullArmorSet(player, "shadow")) {
-            player.addPotionEffect(new PotionEffect(PotionEffectType.NIGHT_VISION, 220, 0, false, false));
-            player.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, 60, 0, false, false));
-        }
-
-        if (hasFullArmorSet(player, "sun")) {
-            player.addPotionEffect(new PotionEffect(PotionEffectType.FIRE_RESISTANCE, 60, 0, false, false));
-            player.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, 60, 0, false, false));
-        }
-
-        String main = getItemId(player.getInventory().getItemInMainHand());
-        String off = getItemId(player.getInventory().getItemInOffHand());
-        if ("strength_item".equals(main) || "strength_item".equals(off)) {
-            player.addPotionEffect(new PotionEffect(PotionEffectType.STRENGTH, 60, 0, false, false));
-        }
-
-        if ("lightning_bow".equals(main) || "lightning_bow".equals(off)) {
-            long last = lightningBowCooldowns.getOrDefault(player.getUniqueId(), 0L);
-            if (System.currentTimeMillis() - last >= 10000) {
-                sendActionBar(player, color("&b&lPiorunujący Łuk: cięciwa rozbłyska błękitem (GOTOWY)!"));
-            }
-        }
-    }
-
-    @EventHandler
-    public void onEndermanTarget(EntityTargetLivingEntityEvent event) {
-        if (!(event.getEntity() instanceof Enderman enderman)) return;
-        if (!(event.getTarget() instanceof Player player)) return;
-
-        if (!"enderman_mask".equals(getItemId(player.getInventory().getHelmet()))) return;
-        Set<UUID> provoked = provokedEndermen.getOrDefault(player.getUniqueId(), Collections.emptySet());
-        if (!provoked.contains(enderman.getUniqueId())) {
-            event.setCancelled(true);
-        }
-    }
-
-    @EventHandler
-    public void onInteract(PlayerInteractEvent event) {
-        if (event.getAction() != Action.RIGHT_CLICK_AIR && event.getAction() != Action.RIGHT_CLICK_BLOCK) return;
-        Player player = event.getPlayer();
-        ItemStack item = event.getItem();
-        String id = getItemId(item);
-        if (id == null) return;
-
-        long now = System.currentTimeMillis();
-
-        if ("dragon_sword".equals(id)) {
-            long last = pearlCooldowns.getOrDefault(player.getUniqueId(), 0L);
-            if (now - last < 5000) {
-                long left = (5000 - (now - last)) / 1000 + 1;
-                player.sendMessage(ChatColor.RED + "Poczekaj jeszcze " + left + "s!");
-                return;
-            }
-            pearlCooldowns.put(player.getUniqueId(), now);
-            player.launchProjectile(EnderPearl.class);
-            return;
-        }
-
-        if ("phoenix_heart".equals(id)) {
-            event.setCancelled(true);
-            long last = phoenixCooldowns.getOrDefault(player.getUniqueId(), 0L);
-            if (now - last < 10000) {
-                long left = (10000 - (now - last)) / 1000 + 1;
-                player.sendMessage(ChatColor.GOLD + "Serce Feniksa odnowi się za " + left + "s!");
-                return;
-            }
-            phoenixCooldowns.put(player.getUniqueId(), now);
-
-            var attr = player.getAttribute(Attribute.MAX_HEALTH);
-            double maxHealth = attr != null ? attr.getValue() : 20.0;
-            player.setHealth(maxHealth);
-            player.playSound(player.getLocation(), Sound.ITEM_TOTEM_USE, 1.0F, 1.2F);
-
-            Vector origin = player.getLocation().toVector();
-            for (Entity entity : player.getNearbyEntities(5.0, 5.0, 5.0)) {
-                if (!(entity instanceof LivingEntity living) || entity.equals(player)) continue;
-                Vector push = entity.getLocation().toVector().subtract(origin);
-                if (push.lengthSquared() < 0.001) {
-                    push = player.getLocation().getDirection();
-                }
-                push.setY(0.55).normalize().multiply(1.8);
-                living.setVelocity(push);
-            }
-            player.sendMessage(ChatColor.GOLD + "Serce Feniksa przywróciło pełne zdrowie i odrzuciło wrogów!");
-            return;
-        }
-
-        if ("wafer_trident".equals(id) && !player.isInWater() && !player.getWorld().hasStorm()) {
-            long last = tridentCooldowns.getOrDefault(player.getUniqueId(), 0L);
-            if (now - last < 1500) return;
-            tridentCooldowns.put(player.getUniqueId(), now);
-
-            Vector boost = player.getLocation().getDirection().normalize().multiply(2.4);
-            boost.setY(Math.max(0.45, boost.getY() + 0.35));
-            player.setVelocity(boost);
-            player.playSound(player.getLocation(), Sound.ITEM_TRIDENT_RIPTIDE_3, 1.0F, 1.0F);
-            return;
-        }
-
-        if ("hunter_boomerang".equals(id)) {
-            event.setCancelled(true);
-            long last = boomerangCooldowns.getOrDefault(player.getUniqueId(), 0L);
-            if (now - last < 2500) return;
-            boomerangCooldowns.put(player.getUniqueId(), now);
-            launchBoomerang(player, item.clone());
-            return;
-        }
-
-        if ("storm_powder".equals(id)) {
-            event.setCancelled(true);
-            long last = stormPowderCooldowns.getOrDefault(player.getUniqueId(), 0L);
-            if (now - last < 4000) {
-                long left = (4000 - (now - last)) / 1000 + 1;
-                player.sendMessage(ChatColor.AQUA + "Proch Burzowy odnowi się za " + left + "s!");
-                return;
-            }
-            stormPowderCooldowns.put(player.getUniqueId(), now);
-            if (item != null && item.getAmount() > 1) {
-                item.setAmount(item.getAmount() - 1);
-            }
-            launchStormPowder(player);
-            return;
-        }
-
-        if ("sky_spear".equals(id) && item != null) {
-            event.setCancelled(true);
-            long last = tridentCooldowns.getOrDefault(player.getUniqueId(), 0L);
-            if (now - last < 1500) return;
-            tridentCooldowns.put(player.getUniqueId(), now);
-
-            ItemStack thrownCopy = item.clone();
-            thrownCopy.setAmount(1);
-            if (event.getHand() == EquipmentSlot.OFF_HAND) {
-                player.getInventory().setItemInOffHand(null);
-            } else {
-                player.getInventory().setItemInMainHand(null);
-            }
-
-            Trident trident = player.launchProjectile(Trident.class, player.getLocation().getDirection().multiply(2.2));
-            trident.getPersistentDataContainer().set(itemKey, PersistentDataType.STRING, "sky_spear");
-            thrownSkySpears.put(trident.getUniqueId(), thrownCopy);
-            player.playSound(player.getLocation(), Sound.ITEM_TRIDENT_THROW, 1.0F, 1.1F);
-        }
-    }
-
-    private void launchBoomerang(Player owner, ItemStack stack) {
-        Location start = owner.getEyeLocation().add(owner.getLocation().getDirection().multiply(0.8));
-        Vector dir = owner.getLocation().getDirection().normalize();
-
-        ArmorStand stand = owner.getWorld().spawn(start, ArmorStand.class, as -> {
-            as.setInvisible(true);
-            as.setMarker(true);
-            as.setGravity(false);
-            as.setSmall(true);
-            if (as.getEquipment() != null) {
-                as.getEquipment().setItemInMainHand(stack);
-            }
-            as.setRightArmPose(new EulerAngle(0, 0, Math.toRadians(90)));
-        });
-
-        owner.playSound(start, Sound.ENTITY_PLAYER_ATTACK_SWEEP, 1.0F, 1.4F);
-
-        new BukkitRunnable() {
-            int ticks = 0;
-            boolean returning = false;
-            final Set<UUID> hitOnce = new HashSet<>();
-
-            @Override
-            public void run() {
-                if (!owner.isOnline() || stand.isDead()) {
-                    stand.remove();
-                    cancel();
-                    return;
-                }
-
-                ticks++;
-                stand.setRightArmPose(new EulerAngle(0, ticks * 0.65, Math.toRadians(90)));
-
-                if (ticks > 14) {
-                    returning = true;
-                }
-
-                Location current = stand.getLocation();
-                Vector step;
-                if (!returning) {
-                    step = dir.clone().multiply(0.95);
-                } else {
-                    Vector toOwner = owner.getEyeLocation().toVector().subtract(current.toVector());
-                    if (toOwner.length() < 1.5 || ticks > 45) {
-                        owner.getInventory().addItem(stack);
-                        owner.playSound(owner.getLocation(), Sound.ITEM_TRIDENT_RETURN, 0.8F, 1.3F);
-                        stand.remove();
-                        cancel();
-                        return;
-                    }
-                    step = toOwner.normalize().multiply(1.1);
-                }
-
-                stand.teleport(current.add(step));
-
-                for (Entity entity : stand.getNearbyEntities(1.3, 1.3, 1.3)) {
-                    if (!(entity instanceof LivingEntity living) || entity.equals(owner)) continue;
-                    if (hitOnce.add(living.getUniqueId())) {
-                        living.damage(7.0, owner);
-                        owner.playSound(current, Sound.ENTITY_PLAYER_ATTACK_CRIT, 0.8F, 1.2F);
-                    }
-                }
-            }
-        }.runTaskTimer(this, 1L, 1L);
-    }
-
-    private void launchStormPowder(Player owner) {
-        Snowball proj = owner.launchProjectile(Snowball.class, owner.getLocation().getDirection().multiply(1.5));
-        proj.getPersistentDataContainer().set(itemKey, PersistentDataType.STRING, "storm_powder_proj");
-        owner.playSound(owner.getLocation(), Sound.ENTITY_SNOWBALL_THROW, 1.0F, 0.7F);
-    }
-
-    @EventHandler
-    public void onShoot(EntityShootBowEvent event) {
-        if (!(event.getEntity() instanceof Player player)) return;
-        String id = getItemId(event.getBow());
-        if ("explosive_bow".equals(id)) {
-            event.getProjectile().getPersistentDataContainer().set(itemKey, PersistentDataType.STRING, "explosive_arrow");
-        } else if ("lightning_bow".equals(id)) {
-            long now = System.currentTimeMillis();
-            long last = lightningBowCooldowns.getOrDefault(player.getUniqueId(), 0L);
-            if (now - last >= 10000) {
-                lightningBowCooldowns.put(player.getUniqueId(), now);
-                event.getProjectile().getPersistentDataContainer().set(itemKey, PersistentDataType.STRING, "lightning_arrow");
-                player.playSound(player.getLocation(), Sound.ENTITY_LIGHTNING_BOLT_THUNDER, 0.5F, 1.8F);
-            }
-        }
-    }
-
-    @EventHandler
-    public void onArrowHit(ProjectileHitEvent event) {
-        if (event.getEntity() instanceof Snowball ball
-                && "storm_powder_proj".equals(ball.getPersistentDataContainer().get(itemKey, PersistentDataType.STRING))) {
-            Location loc = ball.getLocation();
-            if (loc.getWorld() != null) {
-                loc.getWorld().strikeLightningEffect(loc);
-                loc.getWorld().playSound(loc, Sound.ENTITY_LIGHTNING_BOLT_THUNDER, 1.5F, 0.9F);
-                for (Entity entity : loc.getWorld().getNearbyEntities(loc, 6.0, 6.0, 6.0)) {
-                    if (entity instanceof Monster monster) {
-                        Vector away = monster.getLocation().toVector().subtract(loc.toVector());
-                        if (away.lengthSquared() < 0.01) away = new Vector(1, 0.4, 0);
-                        monster.setVelocity(away.setY(0.6).normalize().multiply(1.9));
-                        monster.addPotionEffect(new PotionEffect(PotionEffectType.WEAKNESS, 100, 1));
-                    }
-                }
-            }
-            return;
-        }
-
-        if (event.getEntity() instanceof Trident trident
-                && "sky_spear".equals(trident.getPersistentDataContainer().get(itemKey, PersistentDataType.STRING))) {
-            ItemStack saved = thrownSkySpears.remove(trident.getUniqueId());
-            if (trident.getShooter() instanceof Player player && player.isOnline()) {
-                ItemStack copy = saved != null ? saved.clone() : createSkySpear();
-                trident.remove();
-                Bukkit.getScheduler().runTaskLater(this, () -> {
-                    if (player.isOnline()) {
-                        player.getInventory().addItem(copy);
-                        player.playSound(player.getLocation(), Sound.ITEM_TRIDENT_RETURN, 0.9F, 1.2F);
-                    }
-                }, 15L);
-            }
-            return;
-        }
-
-        if (!(event.getEntity() instanceof Arrow arrow)) return;
-        String id = arrow.getPersistentDataContainer().get(itemKey, PersistentDataType.STRING);
-        Location loc = arrow.getLocation();
-        if (loc.getWorld() == null) return;
-        if ("explosive_arrow".equals(id)) {
-            arrow.remove();
-            loc.getWorld().createExplosion(loc, 4.0F, false, true);
-        } else if ("lightning_arrow".equals(id)) {
-            arrow.remove();
-            loc.getWorld().strikeLightning(loc);
-        }
-    }
-
-    @EventHandler(ignoreCancelled = true)
-    public void onEntityDamageByEntity(EntityDamageByEntityEvent event) {
-        if (event.getDamager() instanceof Player player && event.getEntity() instanceof Enderman enderman) {
-            provokedEndermen.computeIfAbsent(player.getUniqueId(), k -> new HashSet<>()).add(enderman.getUniqueId());
-        }
-    }
-
-    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
-    public void onBlockBreak(BlockBreakEvent event) {
-        Player player = event.getPlayer();
-        if (areaMiningPlayers.contains(player.getUniqueId())) return;
-
-        ItemStack tool = player.getInventory().getItemInMainHand();
-        if (!"cave_miner_pickaxe".equals(getItemId(tool))) return;
-
-        Block center = event.getBlock();
-        BlockFace face = getTargetFace(player);
-        areaMiningPlayers.add(player.getUniqueId());
-
-        try {
-            for (int dx = -1; dx <= 1; dx++) {
-                for (int dy = -1; dy <= 1; dy++) {
-                    for (int dz = -1; dz <= 1; dz++) {
-                        if (dx == 0 && dy == 0 && dz == 0) continue;
-                        if (face == BlockFace.NORTH || face == BlockFace.SOUTH) {
-                            if (dz != 0) continue;
-                        } else if (face == BlockFace.EAST || face == BlockFace.WEST) {
-                            if (dx != 0) continue;
-                        } else {
-                            if (dy != 0) continue;
-                        }
-
-                        Block target = center.getRelative(dx, dy, dz);
-                        Material type = target.getType();
-                        if (type == Material.AIR || type == Material.BEDROCK || type.getHardness() < 0) continue;
-
-                        BlockBreakEvent subEvent = new BlockBreakEvent(target, player);
-                        Bukkit.getPluginManager().callEvent(subEvent);
-                        if (!subEvent.isCancelled()) {
-                            target.breakNaturally(tool);
-                        }
-                    }
-                }
-            }
-        } finally {
-            areaMiningPlayers.remove(player.getUniqueId());
-        }
-    }
-
-    private BlockFace getTargetFace(Player player) {
-        List<Block> lastTwo = player.getLastTwoTargetBlocks(null, 6);
-        if (lastTwo.size() == 2) {
-            return lastTwo.get(1).getFace(lastTwo.get(0));
-        }
-        return BlockFace.UP;
-    }
-
-    @EventHandler(priority = EventPriority.HIGHEST)
-    public void onPlayerDeath(PlayerDeathEvent event) {
-        Player dead = event.getEntity();
-
-        String main = getItemId(dead.getInventory().getItemInMainHand());
-        String off = getItemId(dead.getInventory().getItemInOffHand());
-        if ("keepinv_item".equals(main) || "keepinv_item".equals(off)) {
-            ItemStack[] storage = cloneArray(dead.getInventory().getStorageContents());
-            ItemStack[] armor = cloneArray(dead.getInventory().getArmorContents());
-            ItemStack offhand = dead.getInventory().getItemInOffHand().clone();
-
-            savedInventories.put(dead.getUniqueId(), new SavedInventory(storage, armor, offhand));
-            event.getDrops().clear();
-            event.setKeepInventory(false);
-            dead.sendMessage(ChatColor.GREEN + "Twój amulet zachowa ekwipunek po odrodzeniu!");
-            return;
-        }
-
-        Player killer = dead.getKiller();
-        if (killer != null) {
-            boolean hasAutoLoot = false;
-            for (ItemStack item : killer.getInventory().getContents()) {
-                if ("autoloot_item".equals(getItemId(item))) {
-                    hasAutoLoot = true;
-                    break;
-                }
-            }
-            if (hasAutoLoot) {
-                for (ItemStack drop : new ArrayList<>(event.getDrops())) {
-                    HashMap<Integer, ItemStack> leftOver = killer.getInventory().addItem(drop);
-                    if (!leftOver.isEmpty()) {
-                        leftOver.values().forEach(i -> killer.getWorld().dropItemNaturally(killer.getLocation(), i));
-                    }
-                }
-                event.getDrops().clear();
-                killer.sendMessage(ChatColor.LIGHT_PURPLE + "Przedmioty pokonanego gracza trafiły do Twojego ekwipunku!");
-            }
-        }
-    }
-
-    @EventHandler
-    public void onPlayerRespawn(PlayerRespawnEvent event) {
-        Player player = event.getPlayer();
-        SavedInventory saved = savedInventories.remove(player.getUniqueId());
-        if (saved == null) return;
-
-        Bukkit.getScheduler().runTask(this, () -> {
-            player.getInventory().setStorageContents(saved.contents());
-            player.getInventory().setArmorContents(saved.armor());
-            player.getInventory().setItemInOffHand(saved.offhand());
-            player.sendMessage(ChatColor.GREEN + "Przywrócono Twój ekwipunek dzięki Amuletowi Zachowania Ekwipunku!");
-        });
-    }
-
-    private ItemStack[] cloneArray(ItemStack[] source) {
-        ItemStack[] copy = new ItemStack[source.length];
-        for (int i = 0; i < source.length; i++) {
-            copy[i] = source[i] != null ? source[i].clone() : null;
-        }
-        return copy;
-    }
-
-    private String color(String text) {
-        return ChatColor.translateAlternateColorCodes('&', text);
-    }
-}
+        if (meta == null) return i
